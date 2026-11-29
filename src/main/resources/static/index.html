@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ocean View Resort | Reservations</title>
+    <style>
+        :root { color-scheme: light; --ink: #123333; --sea: #086c68; --sand: #f5f2eb; --line: #dce5df; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--sand); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+        header { padding: 22px max(calc((100vw - 1100px)/2), 24px); background: #0e4848; color: white; }
+        header small { color: #b6d6c9; letter-spacing: .12em; text-transform: uppercase; }
+        h1 { margin: 3px 0 0; font-size: 26px; }
+        main { max-width: 1100px; margin: 28px auto; padding: 0 20px; }
+        .card { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 22px; margin-bottom: 18px; box-shadow: 0 5px 22px #193b3010; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        label { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
+        input, select { width: 100%; padding: 10px 11px; border: 1px solid #cbd9d1; border-radius: 7px; font: inherit; }
+        button { border: 0; background: var(--sea); color: white; border-radius: 7px; padding: 10px 16px; font: inherit; font-weight: 650; cursor: pointer; }
+        button.secondary { background: #e7f0eb; color: var(--ink); }
+        .actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 16px; }
+        .hidden { display: none !important; }
+        .message { min-height: 24px; color: #8b332c; margin: 8px 0 0; }
+        .message.ok { color: #176847; }
+        .stats { display: flex; flex-wrap: wrap; gap: 24px; }
+        .stat strong { display: block; font-size: 23px; }
+        .muted { color: #64746d; font-size: 13px; }
+        .result { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+        th, td { padding: 9px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        th { font-size: 12px; text-transform: uppercase; color: #60736a; }
+        h2 { margin: 0 0 16px; font-size: 19px; }
+        @media (max-width: 540px) { .card { padding: 16px; } header { padding-left: 20px; } }
+    </style>
+</head>
+<body>
+<header><small>Galle · Sri Lanka</small><h1>Ocean View Resort</h1></header>
+<main>
+    <section class="card" id="loginPanel">
+        <h2>Staff sign in</h2>
+        <form id="loginForm" class="grid">
+            <label>Username<input name="username" autocomplete="username" required></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+            <div class="actions"><button>Sign in</button></div>
+        </form>
+        <p class="muted">Demo sign-in: admin / admin123. Configure credentials with environment variables before deployment.</p>
+        <p class="message" id="loginMessage" role="status"></p>
+    </section>
+    <div id="appPanel" class="hidden">
+        <section class="card">
+            <div class="actions" style="justify-content:space-between;margin:0">
+                <div><h2 style="margin:0">Reservation desk</h2><span class="muted">Manage guest bookings and billing</span></div>
+                <button class="secondary" id="logoutButton">Sign out</button>
+            </div>
+        </section>
+        <section class="card">
+            <h2>New reservation</h2>
+            <form id="reservationForm">
+                <div class="grid">
+                    <label>Guest name<input name="guestName" maxlength="100" required></label>
+                    <label>Contact number<input name="contactNumber" maxlength="25" placeholder="+94 77 123 4567" required></label>
+                    <label>Room type<select name="roomType" id="roomType" required></select></label>
+                    <label>Check-in<input name="checkIn" type="date" required></label>
+                    <label>Check-out<input name="checkOut" type="date" required></label>
+                    <label style="grid-column:1/-1">Address<input name="address" maxlength="300" required></label>
+                </div>
+                <div class="actions"><button>Create reservation</button></div>
+            </form>
+            <p class="message" id="reservationMessage" role="status"></p>
+        </section>
+        <section class="card">
+            <h2>Find a reservation / print bill</h2>
+            <form id="searchForm" class="grid">
+                <label>Reservation number<input name="reservationNumber" placeholder="OVR-XXXXXXXXXX" required></label>
+                <div class="actions">
+                    <button>Find details</button>
+                    <button type="button" class="secondary" id="billButton">Calculate bill</button>
+                </div>
+            </form>
+            <div class="result" id="searchResult"></div>
+            <p class="message" id="searchMessage" role="status"></p>
+        </section>
+        <section class="card">
+            <div class="actions" style="justify-content:space-between;margin:0">
+                <h2 style="margin:0">Resort report</h2><button class="secondary" id="refreshReport">Refresh</button>
+            </div>
+            <div class="stats" id="report" style="margin-top:16px"></div>
+            <div class="result" id="reservations"></div>
+        </section>
+    </div>
+</main>
+<script>
+    let token = sessionStorage.getItem("oceanViewToken");
+    const $ = (selector) => document.querySelector(selector);
+    const api = async (path, options = {}) => {
+        const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const response = await fetch(path, { ...options, headers });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Request failed");
+        return data;
+    };
+    const message = (selector, text, ok = false) => {
+        const element = $(selector); element.textContent = text; element.classList.toggle("ok", ok);
+    };
+    const authenticatedView = (signedIn) => {
+        $("#loginPanel").classList.toggle("hidden", signedIn);
+        $("#appPanel").classList.toggle("hidden", !signedIn);
+        if (signedIn) refresh();
+    };
+    $("#loginForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        try {
+            const result = await api("/api/auth/login", { method: "POST", body: JSON.stringify(values) });
+            token = result.token; sessionStorage.setItem("oceanViewToken", token);
+            message("#loginMessage", "Signed in successfully.", true); authenticatedView(true);
+        } catch (error) { message("#loginMessage", error.message); }
+    });
+    $("#logoutButton").addEventListener("click", async () => {
+        try { await api("/api/auth/logout", { method: "POST" }); } catch (_) { /* Session may already have expired. */ }
+        token = null; sessionStorage.removeItem("oceanViewToken"); authenticatedView(false);
+    });
+    $("#reservationForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(event.currentTarget));
+        try {
+            const reservation = await api("/api/reservations", { method: "POST", body: JSON.stringify(values) });
+            message("#reservationMessage", `Reservation ${reservation.reservationNumber} created.`, true);
+            event.currentTarget.reset(); await refresh();
+        } catch (error) { message("#reservationMessage", error.message); }
+    });
+    $("#searchForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const number = new FormData(event.currentTarget).get("reservationNumber").trim();
+        try {
+            const r = await api(`/api/reservations/${encodeURIComponent(number)}`);
+            $("#searchResult").innerHTML = `<p><strong>${escapeHtml(r.guestName)}</strong> · ${escapeHtml(r.roomType.label)} room<br>
+                ${escapeHtml(r.checkIn)} to ${escapeHtml(r.checkOut)} · ${escapeHtml(r.contactNumber)}<br>
+                Address: ${escapeHtml(r.address)}</p>`;
+            message("#searchMessage", `Reservation ${r.reservationNumber} found.`, true);
+        } catch (error) { $("#searchResult").replaceChildren(); message("#searchMessage", error.message); }
+    });
+    $("#billButton").addEventListener("click", async () => {
+        const number = new FormData($("#searchForm")).get("reservationNumber").trim();
+        if (!number) return message("#searchMessage", "Enter a reservation number first.");
+        try {
+            const b = await api(`/api/reservations/${encodeURIComponent(number)}/bill`);
+            $("#searchResult").innerHTML = `<div class="card" style="margin-top:12px"><strong>Ocean View Resort · Guest bill</strong>
+                <p>${escapeHtml(b.reservationNumber)} · ${escapeHtml(b.guestName)}<br>${escapeHtml(b.roomType)} room ·
+                ${escapeHtml(b.checkIn)} to ${escapeHtml(b.checkOut)} (${b.nights} nights)</p>
+                <p>${b.nights} × ${money(b.ratePerNightLkr)} = <strong>${money(b.totalLkr)} ${b.currency}</strong></p>
+                <button onclick="window.print()">Print bill</button></div>`;
+            message("#searchMessage", "Bill calculated.", true);
+        } catch (error) { $("#searchResult").replaceChildren(); message("#searchMessage", error.message); }
+    });
+    $("#refreshReport").addEventListener("click", refresh);
+    function money(value) { return new Intl.NumberFormat("en-LK").format(value); }
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (character) =>
+            ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
+    }
+    async function refresh() {
+        try {
+            const [report, types, reservations] = await Promise.all([
+                api("/api/reports/summary"), api("/api/room-types"), api("/api/reservations")
+            ]);
+            $("#roomType").innerHTML = types.map((room) =>
+                `<option value="${room.name}">${escapeHtml(room.label)} · ${money(room.nightlyRateLkr)} LKR/night</option>`).join("");
+            $("#report").innerHTML = `<div class="stat"><strong>${report.reservationCount}</strong><span class="muted">Reservations</span></div>
+                <div class="stat"><strong>${report.occupiedRoomsToday}</strong><span class="muted">Occupied today</span></div>
+                <div class="stat"><strong>${money(report.totalBookedRevenueLkr)} LKR</strong><span class="muted">Booked revenue</span></div>`;
+            $("#reservations").innerHTML = reservations.length ? `<table><thead><tr><th>Number</th><th>Guest</th><th>Room</th><th>Check-in</th><th>Check-out</th></tr></thead>
+                <tbody>${reservations.map((r) => `<tr><td>${escapeHtml(r.reservationNumber)}</td><td>${escapeHtml(r.guestName)}</td>
+                <td>${escapeHtml(r.roomType.label)}</td><td>${escapeHtml(r.checkIn)}</td><td>${escapeHtml(r.checkOut)}</td></tr>`).join("")}</tbody></table>`
+                : `<p class="muted">No reservations have been added.</p>`;
+        } catch (error) {
+            if (error.message.includes("Sign in")) { token = null; sessionStorage.removeItem("oceanViewToken"); authenticatedView(false); }
+            message("#reservationMessage", error.message);
+        }
+    }
+    if (token) authenticatedView(true);
+</script>
+</body>
+</html>

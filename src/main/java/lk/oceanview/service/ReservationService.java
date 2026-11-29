@@ -1,0 +1,106 @@
+package lk.oceanview.service;
+
+import lk.oceanview.model.Bill;
+import lk.oceanview.model.NewReservationRequest;
+import lk.oceanview.model.Reservation;
+import lk.oceanview.model.RoomType;
+import lk.oceanview.repository.ReservationRepository;
+
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+public final class ReservationService {
+    private static final Pattern CONTACT_NUMBER = Pattern.compile("^[+0-9][0-9 ()-]{6,19}$");
+    private final ReservationRepository repository;
+
+    public ReservationService(ReservationRepository repository) {
+        this.repository = repository;
+    }
+
+    public Reservation create(NewReservationRequest request) throws SQLException {
+        if (request == null) {
+            throw new IllegalArgumentException("Reservation details are required");
+        }
+        String guestName = required(request.guestName(), "Guest name", 100);
+        String address = required(request.address(), "Address", 300);
+        String contactNumber = required(request.contactNumber(), "Contact number", 25);
+        if (!CONTACT_NUMBER.matcher(contactNumber).matches()) {
+            throw new IllegalArgumentException("Enter a valid contact number");
+        }
+        RoomType roomType;
+        try {
+            roomType = RoomType.valueOf(required(request.roomType(), "Room type", 20)
+                    .toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Select a valid room type: STANDARD, DELUXE, or SUITE");
+        }
+        LocalDate checkIn = parseDate(request.checkIn(), "Check-in date");
+        LocalDate checkOut = parseDate(request.checkOut(), "Check-out date");
+        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+        if (nights < 1 || nights > 365) {
+            throw new IllegalArgumentException("Check-out must be after check-in and the stay cannot exceed 365 nights");
+        }
+
+        String reservationNumber = "OVR-" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
+        Reservation reservation = new Reservation(
+                reservationNumber, guestName, address, contactNumber, roomType,
+                checkIn, checkOut, roomType.nightlyRateLkr(), java.time.Instant.now());
+        return repository.create(reservation);
+    }
+
+    public Reservation get(String reservationNumber) throws SQLException {
+        if (reservationNumber == null || reservationNumber.isBlank()) {
+            throw new IllegalArgumentException("Reservation number is required");
+        }
+        return repository.findByNumber(reservationNumber.trim())
+                .orElseThrow(() -> new NoSuchElementException("Reservation was not found"));
+    }
+
+    public List<Reservation> list() throws SQLException {
+        return repository.findAll();
+    }
+
+    public Bill bill(String reservationNumber) throws SQLException {
+        Reservation reservation = get(reservationNumber);
+        long nights = ChronoUnit.DAYS.between(reservation.checkIn(), reservation.checkOut());
+        return new Bill(reservation.reservationNumber(), reservation.guestName(),
+                reservation.roomType().label(), reservation.checkIn().toString(),
+                reservation.checkOut().toString(), nights, reservation.ratePerNightLkr(),
+                nights * reservation.ratePerNightLkr(), "LKR");
+    }
+
+    public Map<String, Object> report() throws SQLException {
+        return Map.of(
+                "reservationCount", repository.countAll(),
+                "occupiedRoomsToday", repository.countActiveOn(LocalDate.now()),
+                "totalBookedRevenueLkr", repository.totalBookedRevenueLkr(),
+                "roomTypes", List.of(RoomType.values()));
+    }
+
+    private static String required(String value, String label, int maxLength) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(label + " is required");
+        }
+        String normalized = value.trim();
+        if (normalized.length() > maxLength) {
+            throw new IllegalArgumentException(label + " must be no more than " + maxLength + " characters");
+        }
+        return normalized;
+    }
+
+    private static LocalDate parseDate(String value, String label) {
+        try {
+            return LocalDate.parse(required(value, label, 10));
+        } catch (java.time.format.DateTimeParseException exception) {
+            throw new IllegalArgumentException(label + " must use YYYY-MM-DD format");
+        }
+    }
+}

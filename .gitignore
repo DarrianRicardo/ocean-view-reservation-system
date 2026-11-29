@@ -1,0 +1,6 @@
+target/
+hotel.db
+hotel.db-shm
+hotel.db-wal
+*.log
+.idea/
