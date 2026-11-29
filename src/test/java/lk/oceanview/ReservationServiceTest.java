@@ -38,6 +38,8 @@ class ReservationServiceTest {
         assertEquals(36_000, bill.totalLkr());
         assertEquals("LKR", bill.currency());
         assertEquals(36_000L, service.report().get("totalBookedRevenueLkr"));
+        assertEquals("guest@example.test", reservation.email());
+        assertEquals(2, reservation.adults());
     }
 
     @Test
@@ -65,6 +67,38 @@ class ReservationServiceTest {
         var nextGuest = service.create(request("DELUXE", "2026-12-03", "2026-12-05"));
 
         assertNotNull(nextGuest.reservationNumber());
+    }
+
+    @Test
+    void storesGuestContactAndBookingDetails() throws SQLException {
+        var reservation = service.create(new NewReservationRequest(
+                "Ada Guest", "1 Ocean Road, Galle", "+94 77 123 4567",
+                "DELUXE", "2026-12-10", "2026-12-12", "ada@example.com",
+                2, 1, "BREAKFAST", "Late arrival", "VIP welcome", "HOTEL_COLLECT"));
+        var stored = service.get(reservation.reservationNumber());
+
+        assertEquals("ada@example.com", stored.email());
+        assertEquals(2, stored.adults());
+        assertEquals(1, stored.children());
+        assertEquals("BREAKFAST", stored.mealPlan());
+        assertEquals("Late arrival", stored.bookingComments());
+        assertEquals("VIP welcome", stored.internalComments());
+        assertEquals("HOTEL_COLLECT", stored.paymentOption());
+    }
+
+    @Test
+    void rejectsInvalidEmailAndGuestCounts() {
+        var invalidEmail = new NewReservationRequest(
+                "Ada Guest", "1 Ocean Road, Galle", "+94 77 123 4567",
+                "DELUXE", "2026-12-10", "2026-12-12", "bad-email",
+                2, 0, "ROOM_ONLY", "", "", "HOTEL_COLLECT");
+        var invalidGuestCount = new NewReservationRequest(
+                "Ada Guest", "1 Ocean Road, Galle", "+94 77 123 4567",
+                "DELUXE", "2026-12-10", "2026-12-12", "ada@example.com",
+                0, 0, "ROOM_ONLY", "", "", "HOTEL_COLLECT");
+
+        assertThrows(IllegalArgumentException.class, () -> service.create(invalidEmail));
+        assertThrows(IllegalArgumentException.class, () -> service.create(invalidGuestCount));
     }
 
     private NewReservationRequest request(String roomType, String checkIn, String checkOut) {

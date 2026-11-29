@@ -6,5 +6,18 @@ public record NewReservationRequest(
         String contactNumber,
         String roomType,
         String checkIn,
-        String checkOut) {
+        String checkOut,
+        String email,
+        Integer adults,
+        Integer children,
+        String mealPlan,
+        String bookingComments,
+        String internalComments,
+        String paymentOption) {
+
+    public NewReservationRequest(String guestName, String address, String contactNumber,
+                                 String roomType, String checkIn, String checkOut) {
+        this(guestName, address, contactNumber, roomType, checkIn, checkOut,
+                "guest@example.test", 2, 0, "ROOM_ONLY", "", "", "HOTEL_COLLECT");
+    }
 }

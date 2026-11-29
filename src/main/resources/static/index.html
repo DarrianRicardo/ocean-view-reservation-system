@@ -113,6 +113,38 @@
         .help-copy { margin: 9px 0 0; color: var(--muted); font-size: 12px; }
         .notice { margin-top: 14px; padding: 11px 13px; border-radius: 6px; background: #f2f6fc; color: #61738b; font-size: 11px; }
         .mobile-menu { display: none; }
+        dialog { width: min(940px, calc(100vw - 28px)); max-width: none; max-height: min(92vh, 900px); padding: 0; overflow: auto; border: 1px solid #dfe5ec; border-radius: 10px; background: white; color: var(--ink); box-shadow: 0 24px 80px #16283d35; }
+        dialog::backdrop { background: #17233280; backdrop-filter: blur(2px); }
+        .dialog-head { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 17px 22px; border-bottom: 1px solid var(--line); background: #ffffffed; backdrop-filter: blur(10px); }
+        .dialog-title { font-size: 18px; font-weight: 720; }
+        .close-button { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: white; color: #536274; font-size: 20px; }
+        .dialog-body { padding: 21px 22px; }
+        .dialog-footer { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 12px; padding: 13px 22px; border-top: 1px solid var(--line); background: #fff; }
+        .step-indicator { display: flex; gap: 8px; margin-bottom: 18px; }
+        .step-indicator span { flex: 1; padding: 8px 10px; border-bottom: 2px solid var(--line); color: #98a2ae; font-size: 11px; font-weight: 650; }
+        .step-indicator span.current { border-color: var(--blue); color: var(--blue-dark); }
+        .booking-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
+        .booking-fields { display: grid; gap: 15px; }
+        .date-range { display: grid; grid-template-columns: 1fr 30px 1fr; align-items: end; gap: 7px; }
+        .date-arrow { align-self: center; padding-top: 19px; color: var(--muted); text-align: center; }
+        .field-caption { margin: 0 0 -7px; color: var(--ink); font-size: 13px; font-weight: 680; }
+        .availability-card { padding: 14px; border: 1px solid var(--line); border-radius: 7px; background: #fafbfd; }
+        .availability-card h3 { margin-bottom: 11px; }
+        .availability-card .room-row { margin-top: 10px; }
+        .booking-summary { position: sticky; top: 72px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #fafbfd; }
+        .booking-summary .summary-total { display: flex; justify-content: space-between; gap: 8px; margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 720; }
+        .summary-rate { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; color: var(--muted); font-size: 11px; }
+        .contact-block { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--line); }
+        .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .detail-item { padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: #fafbfd; }
+        .detail-item span { display: block; color: var(--muted); font-size: 10px; }
+        .detail-item strong { display: block; margin-top: 4px; overflow-wrap: anywhere; font-size: 12px; }
+        .billing-table { margin-top: 18px; border: 1px solid var(--line); border-radius: 7px; }
+        .billing-table .bill-line { display: flex; justify-content: space-between; gap: 15px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 12px; }
+        .billing-table .bill-line:last-child { border-bottom: 0; }
+        .billing-table .bill-line.total { background: #f6f8fb; font-weight: 750; }
+        .guest-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .full-span { grid-column: 1 / -1; }
         #loginMessage { margin-top: 10px; }
         @media (max-width: 1050px) {
             .app-shell { grid-template-columns: 205px minmax(0, 1fr); }
@@ -138,14 +170,21 @@
             .search-row label { grid-column: 1 / -1; }
             .form-footer { align-items: start; flex-direction: column; }
             .login-card { padding: 25px; }
+            .dialog-head, .dialog-body { padding-right: 15px; padding-left: 15px; }
+            .dialog-footer { padding-right: 15px; padding-left: 15px; }
+            .booking-layout { grid-template-columns: 1fr; }
+            .booking-summary { position: static; }
+            .detail-grid { grid-template-columns: 1fr; }
+            .full-span { grid-column: auto; }
         }
         @media print {
             body { background: white; }
-            .sidebar, .topbar, .page-heading, #newBooking, #reservationsSection, #reportsSection, #helpSection, #searchForm, #searchMessage, #searchHeading { display: none !important; }
+            .sidebar, .topbar, .page-heading, #newBooking, #reservationsSection, #reportsSection, #helpSection, #searchForm, #searchMessage, #searchHeading, #bookingDialog > *, #bookingDialog, #detailDialog > .dialog-head, #detailDialog > .dialog-footer { display: none !important; }
             .app-shell { display: block; }
             .workspace { padding: 0; }
             .panel { border: 0; box-shadow: none; }
-            #billingSection { display: block !important; }
+            #detailDialog { position: static; display: block !important; width: 100%; max-height: none; overflow: visible; border: 0; box-shadow: none; }
+            #detailContent { display: block !important; }
         }
     </style>
 </head>
@@ -216,18 +255,9 @@
                             <div class="table-wrap" id="reservations"></div>
                         </section>
                         <section class="panel content-section" id="newBooking">
-                            <div class="panel-head"><div><h2>Create a reservation</h2><span class="muted" style="font-size:11px">Add a new guest stay</span></div></div>
-                            <form id="reservationForm">
-                                <div class="form-grid">
-                                    <label>Guest name<input name="guestName" maxlength="100" placeholder="Full name" required></label>
-                                    <label>Contact number<input name="contactNumber" maxlength="25" placeholder="+94 77 123 4567" required></label>
-                                    <label>Room category<select name="roomType" id="roomType" required></select></label>
-                                    <label>Check-in date<input name="checkIn" type="date" required></label>
-                                    <label>Check-out date<input name="checkOut" type="date" required></label>
-                                    <label>Guest address<input name="address" maxlength="300" placeholder="Street, city, country" required></label>
-                                </div>
-                                <div class="form-footer"><button class="button" type="submit">Save reservation</button><span class="muted" style="font-size:11px">Reservation number is generated automatically.</span></div>
-                            </form>
+                            <div class="panel-head"><div><h2>New booking</h2><span class="muted" style="font-size:11px">Build a stay, add guest details and review the total</span></div></div>
+                            <p class="help-copy" style="margin:0 0 15px">Choose dates and a room, then enter the guest and booking information.</p>
+                            <button class="button" id="openBooking" type="button"><span aria-hidden="true">＋</span> Create new booking</button>
                             <p class="message" id="reservationMessage" role="status"></p>
                         </section>
                         <section class="panel content-section" id="billingSection">
@@ -261,8 +291,101 @@
         </main>
     </div>
 </div>
+<dialog id="bookingDialog" aria-labelledby="bookingDialogTitle">
+    <div class="dialog-head">
+        <div><div class="dialog-title" id="bookingDialogTitle">New booking</div><span class="muted" style="font-size:11px">Reservation workspace · Ocean View Resort</span></div>
+        <button class="close-button" type="button" data-close-dialog="bookingDialog" aria-label="Close booking">&times;</button>
+    </div>
+    <div class="dialog-body">
+        <div class="step-indicator" aria-label="Booking steps"><span id="stepRoomLabel" class="current">1&nbsp; Stay and room</span><span id="stepGuestLabel">2&nbsp; Guest and payment</span></div>
+        <section id="stepRoom">
+            <div class="booking-layout">
+                <div class="booking-fields">
+                    <p class="field-caption">Stay dates</p>
+                    <div class="date-range">
+                        <label>Check-in<input id="bookingCheckIn" type="date" required></label>
+                        <span class="date-arrow" aria-hidden="true">→</span>
+                        <label>Check-out<input id="bookingCheckOut" type="date" required></label>
+                    </div>
+                    <p class="field-caption">Room and package</p>
+                    <div class="form-grid">
+                        <label>Room category<select id="bookingRoomType" required></select></label>
+                        <label>Rate package<select id="bookingPackage"><option value="BASE">Base room rate</option></select></label>
+                    </div>
+                    <div class="availability-card"><h3>Availability for your dates</h3><div id="bookingAvailability" class="room-list"></div></div>
+                </div>
+                <aside class="booking-summary">
+                    <p class="eyebrow" style="margin-bottom:5px">Stay estimate</p><h3 id="staySummaryTitle">Select a room</h3>
+                    <div class="summary-rate"><span>Nightly room rate</span><strong id="summaryRate">—</strong></div>
+                    <div class="summary-rate"><span>Length of stay</span><strong id="summaryNights">—</strong></div>
+                    <div class="summary-total"><span>Room total</span><strong id="summaryTotal">—</strong></div>
+                    <p class="help-copy" style="margin-top:11px">Rates are in LKR. This estimate covers room charges only; no taxes or extras are configured.</p>
+                </aside>
+            </div>
+        </section>
+        <section id="stepGuest" hidden>
+            <div class="booking-layout">
+                <form id="guestDetailsForm" class="booking-fields">
+                    <div><p class="field-caption">Guest information</p><p class="help-copy" style="margin-top:5px">Enter the primary guest's contact details.</p></div>
+                    <div class="form-grid">
+                        <label>First name<input name="firstName" maxlength="50" autocomplete="given-name" required></label>
+                        <label>Last name<input name="lastName" maxlength="50" autocomplete="family-name" required></label>
+                        <label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="guest@example.com" required></label>
+                        <label>Mobile number<input name="contactNumber" type="tel" maxlength="25" autocomplete="tel" placeholder="+94 77 123 4567" required></label>
+                        <label class="full-span">Guest address<input name="address" maxlength="300" autocomplete="street-address" placeholder="Street, city, country" required></label>
+                    </div>
+                    <div class="contact-block">
+                        <p class="field-caption">Stay preferences</p>
+                        <div class="form-grid" style="margin-top:13px">
+                            <label>Meal plan<select name="mealPlan"><option value="ROOM_ONLY">Room only</option><option value="BREAKFAST">Breakfast</option><option value="HALF_BOARD">Half board</option></select></label>
+                            <div class="guest-counts">
+                                <label>Adults<select name="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+                                <label>Children<select name="children"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+                            </div>
+                            <label>Payment option<select name="paymentOption"><option value="HOTEL_COLLECT">Hotel collect</option><option value="NO_PAYMENT_NO_EMAIL">No payment · no email</option></select></label>
+                            <label>Booking comments<textarea name="bookingComments" rows="2" maxlength="1000" placeholder="Requests to share with the guest"></textarea></label>
+                            <label class="full-span">Internal comments<textarea name="internalComments" rows="2" maxlength="1000" placeholder="Notes for resort staff only"></textarea></label>
+                        </div>
+                    </div>
+                </form>
+                <aside class="booking-summary">
+                    <p class="eyebrow" style="margin-bottom:5px">Booking summary</p><h3 id="guestSummaryRoom">Room</h3>
+                    <div class="summary-rate"><span>Stay</span><strong id="guestSummaryDates">—</strong></div>
+                    <div class="summary-rate"><span>Guests</span><strong id="guestSummaryPeople">2 adults</strong></div>
+                    <div class="summary-total"><span>Estimated total</span><strong id="guestSummaryTotal">—</strong></div>
+                    <p class="help-copy" style="margin-top:11px">Payment is recorded as a collection option only. This app does not charge cards or send email.</p>
+                </aside>
+            </div>
+        </section>
+        <p class="message" id="bookingDialogMessage" role="status"></p>
+    </div>
+    <div class="dialog-footer">
+        <button class="button secondary" id="bookingBack" type="button" hidden>Back</button>
+        <div style="display:flex;gap:8px;margin-left:auto">
+            <button class="button secondary" type="button" data-close-dialog="bookingDialog">Close</button>
+            <button class="button" id="bookingNext" type="button">Continue <span aria-hidden="true">→</span></button>
+            <button class="button" id="bookingCreate" type="button" hidden>Create booking</button>
+        </div>
+    </div>
+</dialog>
+<dialog id="detailDialog" aria-labelledby="detailDialogTitle">
+    <div class="dialog-head">
+        <div><div class="dialog-title" id="detailDialogTitle">Booking details</div><span class="muted" style="font-size:11px">Reservation record and billing summary</span></div>
+        <button class="close-button" type="button" data-close-dialog="detailDialog" aria-label="Close booking details">&times;</button>
+    </div>
+    <div class="dialog-body" id="detailContent"></div>
+    <div class="dialog-footer">
+        <span class="muted" style="align-self:center;font-size:11px">Payment status: unpaid · collect at property</span>
+        <div style="display:flex;gap:8px">
+            <button class="button secondary" type="button" onclick="window.print()">Print</button>
+            <button class="button" type="button" data-close-dialog="detailDialog">Close</button>
+        </div>
+    </div>
+</dialog>
 <script>
     let token = sessionStorage.getItem("oceanViewToken");
+    let roomTypes = [];
+    let reservationCache = [];
     const $ = (selector) => document.querySelector(selector);
     const api = async (path, options = {}) => {
         const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
@@ -309,13 +432,125 @@
         try { await api("/api/auth/logout", { method: "POST" }); } catch (_) { /* Session may already have expired. */ }
         token = null; sessionStorage.removeItem("oceanViewToken"); authenticatedView(false);
     });
-    $("#reservationForm").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const values = Object.fromEntries(new FormData(event.currentTarget));
+    const bookingDialog = $("#bookingDialog");
+    const detailDialog = $("#detailDialog");
+    const todayDate = localDate(new Date());
+    const tomorrowDate = localDate(addDays(new Date(), 1));
+    $("#bookingCheckIn").min = todayDate;
+    $("#bookingCheckOut").min = tomorrowDate;
+    $("#bookingCheckIn").value = todayDate;
+    $("#bookingCheckOut").value = tomorrowDate;
+    $("#openBooking").addEventListener("click", async () => {
         try {
-            const reservation = await api("/api/reservations", { method: "POST", body: JSON.stringify(values) });
+            if (!roomTypes.length) await loadBookingOptions();
+        } catch (error) {
+            message("#reservationMessage", error.message);
+            return;
+        }
+        $("#stepRoom").hidden = false;
+        $("#stepGuest").hidden = true;
+        $("#stepRoomLabel").classList.add("current");
+        $("#stepGuestLabel").classList.remove("current");
+        $("#bookingBack").hidden = true;
+        $("#bookingNext").hidden = false;
+        $("#bookingCreate").hidden = true;
+        message("#bookingDialogMessage", "");
+        renderAvailability();
+        updateBookingEstimate();
+        bookingDialog.showModal();
+    });
+    document.querySelectorAll("[data-close-dialog]").forEach((button) =>
+        button.addEventListener("click", () => document.getElementById(button.dataset.closeDialog).close()));
+    [bookingDialog, detailDialog].forEach((dialog) =>
+        dialog.addEventListener("click", (event) => {
+            if (event.target === dialog) dialog.close();
+        }));
+    $("#bookingCheckIn").addEventListener("change", () => {
+        const checkIn = parseLocalDate($("#bookingCheckIn").value);
+        if (checkIn) {
+            const minCheckout = localDate(addDays(checkIn, 1));
+            $("#bookingCheckOut").min = minCheckout;
+            if ($("#bookingCheckOut").value <= $("#bookingCheckIn").value) {
+                $("#bookingCheckOut").value = minCheckout;
+            }
+        }
+        renderAvailability();
+        updateBookingEstimate();
+    });
+    $("#bookingCheckOut").addEventListener("change", () => {
+        renderAvailability();
+        updateBookingEstimate();
+    });
+    $("#bookingRoomType").addEventListener("change", updateBookingEstimate);
+    $("#bookingNext").addEventListener("click", () => {
+        const checkIn = parseLocalDate($("#bookingCheckIn").value);
+        const checkOut = parseLocalDate($("#bookingCheckOut").value);
+        if (!$("#bookingCheckIn").reportValidity() || !$("#bookingCheckOut").reportValidity()
+                || !$("#bookingRoomType").reportValidity()) return;
+        if (!checkIn || !checkOut || checkOut <= checkIn) {
+            return message("#bookingDialogMessage", "Check-out must be after check-in.");
+        }
+        const available = availableRooms($("#bookingRoomType").value, $("#bookingCheckIn").value, $("#bookingCheckOut").value);
+        if (available < 1) {
+            return message("#bookingDialogMessage", "No rooms of this category are available for the selected dates.");
+        }
+        $("#stepRoom").hidden = true;
+        $("#stepGuest").hidden = false;
+        $("#stepRoomLabel").classList.remove("current");
+        $("#stepGuestLabel").classList.add("current");
+        $("#bookingBack").hidden = false;
+        $("#bookingNext").hidden = true;
+        $("#bookingCreate").hidden = false;
+        updateGuestSummary();
+    });
+    $("#bookingBack").addEventListener("click", () => {
+        $("#stepRoom").hidden = false;
+        $("#stepGuest").hidden = true;
+        $("#stepRoomLabel").classList.add("current");
+        $("#stepGuestLabel").classList.remove("current");
+        $("#bookingBack").hidden = true;
+        $("#bookingNext").hidden = false;
+        $("#bookingCreate").hidden = true;
+    });
+    $("#guestDetailsForm").addEventListener("input", updateGuestSummary);
+    $("#guestDetailsForm").addEventListener("submit", (event) => event.preventDefault());
+    $("#bookingCreate").addEventListener("click", async () => {
+        const form = $("#guestDetailsForm");
+        if (!form.reportValidity()) return;
+        const values = Object.fromEntries(new FormData(form));
+        const request = {
+            guestName: `${values.firstName.trim()} ${values.lastName.trim()}`,
+            email: values.email.trim(),
+            address: values.address.trim(),
+            contactNumber: values.contactNumber.trim(),
+            roomType: $("#bookingRoomType").value,
+            checkIn: $("#bookingCheckIn").value,
+            checkOut: $("#bookingCheckOut").value,
+            adults: Number(values.adults),
+            children: Number(values.children),
+            mealPlan: values.mealPlan,
+            bookingComments: values.bookingComments,
+            internalComments: values.internalComments,
+            paymentOption: values.paymentOption
+        };
+        try {
+            const reservation = await api("/api/reservations", { method: "POST", body: JSON.stringify(request) });
+            bookingDialog.close();
+            form.reset();
+            $("#bookingCheckIn").value = localDate(new Date());
+            $("#bookingCheckOut").value = localDate(addDays(new Date(), 1));
+            $("#bookingCheckOut").min = $("#bookingCheckOut").value;
             message("#reservationMessage", `Reservation ${reservation.reservationNumber} created.`, true);
-            event.currentTarget.reset(); await refresh();
+            await refresh();
+            showBookingDetails(reservation);
+        } catch (error) { message("#bookingDialogMessage", error.message); }
+    });
+    $("#reservations").addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-reservation]");
+        if (!button) return;
+        try {
+            const reservation = await api(`/api/reservations/${encodeURIComponent(button.dataset.reservation)}`);
+            showBookingDetails(reservation);
         } catch (error) { message("#reservationMessage", error.message); }
     });
     $("#searchForm").addEventListener("submit", async (event) => {
@@ -344,6 +579,123 @@
     });
     $("#refreshReport").addEventListener("click", refresh);
     function money(value) { return new Intl.NumberFormat("en-LK").format(value); }
+    function localDate(date) {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    }
+    function addDays(date, days) {
+        const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        result.setDate(result.getDate() + days);
+        return result;
+    }
+    function parseLocalDate(value) {
+        if (!value) return null;
+        const [year, month, day] = value.split("-").map(Number);
+        return new Date(year, month - 1, day);
+    }
+    function nightsBetween(checkIn, checkOut) {
+        const first = parseLocalDate(checkIn);
+        const last = parseLocalDate(checkOut);
+        return first && last ? Math.max(0, Math.round((last - first) / 86_400_000)) : 0;
+    }
+    function availableRooms(roomType, checkIn, checkOut) {
+        const type = roomTypes.find((room) => room.name === roomType);
+        if (!type || !checkIn || !checkOut || checkOut <= checkIn) return type?.inventory || 0;
+        const occupied = reservationCache.filter((reservation) =>
+            reservation.roomType.name === roomType && reservation.checkIn < checkOut && reservation.checkOut > checkIn
+        ).length;
+        return Math.max(0, type.inventory - occupied);
+    }
+    function renderAvailability() {
+        if (!roomTypes.length) return;
+        const checkIn = $("#bookingCheckIn").value;
+        const checkOut = $("#bookingCheckOut").value;
+        $("#bookingRoomType").innerHTML = roomTypes.map((room) => {
+            const available = availableRooms(room.name, checkIn, checkOut);
+            return `<option value="${room.name}" ${available === 0 ? "disabled" : ""}>${escapeHtml(room.label)} · ${money(room.nightlyRateLkr)} LKR/night · ${available} available</option>`;
+        }).join("");
+        const selected = $("#bookingRoomType").value;
+        $("#bookingAvailability").innerHTML = roomTypes.map((room) => {
+            const available = availableRooms(room.name, checkIn, checkOut);
+            const percent = Math.round((room.inventory - available) / room.inventory * 100);
+            return `<div><div class="room-row"><span class="room-label">${escapeHtml(room.label)}</span>
+                <div class="progress"><span style="width:${percent}%;${available === 0 ? "background:#bb5a55" : ""}"></span></div>
+                <span class="room-count">${available}/${room.inventory}</span></div></div>`;
+        }).join("");
+        if (!selected) $("#bookingRoomType").selectedIndex = roomTypes.findIndex((room) => availableRooms(room.name, checkIn, checkOut) > 0);
+    }
+    function updateBookingEstimate() {
+        const room = roomTypes.find((item) => item.name === $("#bookingRoomType").value);
+        const nights = nightsBetween($("#bookingCheckIn").value, $("#bookingCheckOut").value);
+        const total = room ? room.nightlyRateLkr * nights : 0;
+        $("#staySummaryTitle").textContent = room ? `${room.label} · Base rate` : "No room available";
+        $("#summaryRate").textContent = room ? `${money(room.nightlyRateLkr)} LKR` : "—";
+        $("#summaryNights").textContent = nights ? `${nights} night${nights === 1 ? "" : "s"}` : "Select dates";
+        $("#summaryTotal").textContent = room && nights ? `${money(total)} LKR` : "—";
+        updateGuestSummary();
+    }
+    function updateGuestSummary() {
+        if (!$("#guestSummaryRoom")) return;
+        const room = roomTypes.find((item) => item.name === $("#bookingRoomType").value);
+        const nights = nightsBetween($("#bookingCheckIn").value, $("#bookingCheckOut").value);
+        const total = room ? room.nightlyRateLkr * nights : 0;
+        const values = Object.fromEntries(new FormData($("#guestDetailsForm")));
+        const adults = Number(values.adults || 2);
+        const children = Number(values.children || 0);
+        $("#guestSummaryRoom").textContent = room ? `${room.label} · Base` : "Room";
+        $("#guestSummaryDates").textContent = `${$("#bookingCheckIn").value || "—"} → ${$("#bookingCheckOut").value || "—"}`;
+        $("#guestSummaryPeople").textContent = `${adults} adult${adults === 1 ? "" : "s"}${children ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}`;
+        $("#guestSummaryTotal").textContent = room && nights ? `${money(total)} LKR` : "—";
+    }
+    function showBookingDetails(reservation) {
+        const nights = nightsBetween(reservation.checkIn, reservation.checkOut);
+        const total = nights * reservation.ratePerNightLkr;
+        const plan = ({ ROOM_ONLY: "Room only", BREAKFAST: "Breakfast", HALF_BOARD: "Half board" })[reservation.mealPlan] || "Room only";
+        const payment = reservation.paymentOption === "NO_PAYMENT_NO_EMAIL" ? "No payment · no email" : "Hotel collect";
+        const created = reservation.createdAt ? new Intl.DateTimeFormat("en-LK", {
+            dateStyle: "medium", timeStyle: "short"
+        }).format(new Date(reservation.createdAt)) : "—";
+        $("#detailContent").innerHTML = `<p class="eyebrow">Booking details · ${escapeHtml(reservation.reservationNumber)}</p>
+            <div class="detail-grid">
+                <div class="detail-item"><span>Date of booking</span><strong>${escapeHtml(created)}</strong></div>
+                <div class="detail-item"><span>Booking status</span><strong>Confirmed</strong></div>
+                <div class="detail-item"><span>Check-in date</span><strong>${escapeHtml(reservation.checkIn)}</strong></div>
+                <div class="detail-item"><span>Check-out date</span><strong>${escapeHtml(reservation.checkOut)}</strong></div>
+                <div class="detail-item"><span>Guests</span><strong>${reservation.adults} adult${reservation.adults === 1 ? "" : "s"} · ${reservation.children} children</strong></div>
+                <div class="detail-item"><span>Length of stay</span><strong>${nights} night${nights === 1 ? "" : "s"}</strong></div>
+            </div>
+            <section class="contact-block"><p class="field-caption">Guest and room</p>
+                <div class="detail-grid" style="margin-top:12px">
+                    <div class="detail-item"><span>Guest name</span><strong>${escapeHtml(reservation.guestName)}</strong></div>
+                    <div class="detail-item"><span>Room category</span><strong>${escapeHtml(reservation.roomType.label)} · Base rate</strong></div>
+                    <div class="detail-item"><span>Email</span><strong>${escapeHtml(reservation.email || "—")}</strong></div>
+                    <div class="detail-item"><span>Mobile</span><strong>${escapeHtml(reservation.contactNumber)}</strong></div>
+                    <div class="detail-item full-span"><span>Address</span><strong>${escapeHtml(reservation.address)}</strong></div>
+                    <div class="detail-item"><span>Meal plan</span><strong>${escapeHtml(plan)} · no add-on pricing configured</strong></div>
+                    <div class="detail-item"><span>Payment option</span><strong>${escapeHtml(payment)}</strong></div>
+                </div>
+            </section>
+            <section class="contact-block"><p class="field-caption">Billing</p>
+                <div class="billing-table">
+                    <div class="bill-line"><span>Room total · ${nights} × ${money(reservation.ratePerNightLkr)} LKR</span><strong>${money(total)} LKR</strong></div>
+                    <div class="bill-line"><span>Taxes and extra charges</span><strong>0 LKR</strong></div>
+                    <div class="bill-line"><span>Amount paid</span><strong>0 LKR</strong></div>
+                    <div class="bill-line total"><span>Amount due · LKR</span><strong>${money(total)} LKR</strong></div>
+                </div>
+                <p class="help-copy">This is a room-only rate estimate. Payment is not processed in the application.</p>
+            </section>
+            ${(reservation.bookingComments || reservation.internalComments) ? `<section class="contact-block"><p class="field-caption">Booking notes</p>
+                ${reservation.bookingComments ? `<p class="help-copy"><strong>Guest request:</strong> ${escapeHtml(reservation.bookingComments)}</p>` : ""}
+                ${reservation.internalComments ? `<p class="help-copy"><strong>Staff note:</strong> ${escapeHtml(reservation.internalComments)}</p>` : ""}</section>` : ""}`;
+        detailDialog.showModal();
+    }
+    async function loadBookingOptions() {
+        const [types, reservations] = await Promise.all([
+            api("/api/room-types"), api("/api/reservations")
+        ]);
+        roomTypes = types;
+        reservationCache = reservations;
+        renderAvailability();
+    }
     function escapeHtml(value) {
         return String(value).replace(/[&<>"']/g, (character) =>
             ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
@@ -353,8 +705,9 @@
             const [report, types, reservations] = await Promise.all([
                 api("/api/reports/summary"), api("/api/room-types"), api("/api/reservations")
             ]);
-            $("#roomType").innerHTML = types.map((room) =>
-                `<option value="${room.name}">${escapeHtml(room.label)} · ${money(room.nightlyRateLkr)} LKR/night</option>`).join("");
+            roomTypes = types;
+            reservationCache = reservations;
+            renderAvailability();
             $("#report").innerHTML = `<article class="metric"><span class="metric-label">Total reservations</span>
                 <strong class="metric-value">${report.reservationCount}</strong><div class="metric-note">All recorded bookings</div></article>
                 <article class="metric"><span class="metric-label">Rooms occupied today</span>
@@ -370,9 +723,10 @@
                     <div class="progress" role="progressbar" aria-label="${escapeHtml(room.label)} occupancy" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100">
                     <span style="width:${percent}%"></span></div><span class="room-count">${occupied}/${room.inventory}</span></div>`;
             }).join("");
-            $("#reservations").innerHTML = reservations.length ? `<table><thead><tr><th>Reservation</th><th>Guest</th><th>Room</th><th>Arrival</th><th>Departure</th></tr></thead>
+            $("#reservations").innerHTML = reservations.length ? `<table><thead><tr><th>Reservation</th><th>Guest</th><th>Room</th><th>Arrival</th><th>Departure</th><th></th></tr></thead>
                 <tbody>${reservations.map((r) => `<tr><td class="reservation-id">${escapeHtml(r.reservationNumber)}</td><td>${escapeHtml(r.guestName)}</td>
-                <td><span class="room-pill">${escapeHtml(r.roomType.label)}</span></td><td>${escapeHtml(r.checkIn)}</td><td>${escapeHtml(r.checkOut)}</td></tr>`).join("")}</tbody></table>`
+                <td><span class="room-pill">${escapeHtml(r.roomType.label)}</span></td><td>${escapeHtml(r.checkIn)}</td><td>${escapeHtml(r.checkOut)}</td>
+                <td><button class="button secondary" style="min-height:30px;padding:4px 9px;font-size:11px" data-reservation="${escapeHtml(r.reservationNumber)}">Details</button></td></tr>`).join("")}</tbody></table>`
                 : `<div class="empty-state">No reservations yet. Create your first booking to see it here.</div>`;
         } catch (error) {
             if (error.message.includes("Sign in")) { token = null; sessionStorage.removeItem("oceanViewToken"); authenticatedView(false); }

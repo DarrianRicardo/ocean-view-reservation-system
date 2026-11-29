@@ -6,7 +6,9 @@
 - The system has a fixed inventory of 12 Standard, 8 Deluxe, and 4 Suite rooms. A booking is allowed when fewer than the category inventory already overlap its dates.
 - Dates use ISO `YYYY-MM-DD`; check-out is exclusive and must be after check-in. The stay is limited to 365 nights.
 - The sample rates are LKR 12,000, 18,000, and 25,000 per night for Standard, Deluxe, and Suite. Rates are assigned by the server, not trusted from a browser request.
-- Bills show room charges only; there are no taxes, discounts, deposits, or extra-person charges in this scenario.
+- A two-step front-desk flow gathers dates and room category first, then guest contact, party size, meal preference, comments and payment collection preference.
+- Meal plans and payment collection choices are stored for staff; they do not change the sample room rate or process a charge. Bills show room charges only; there are no taxes, discounts, deposits, or extra-person charges in this scenario.
+- Existing reservation databases gain the guest-detail columns additively; prior bookings are retained and receive safe defaults for the new fields.
 - One demo administrator is configured from environment variables. Sessions are held in memory and expire after eight hours.
 
 ## Use cases
@@ -79,8 +81,15 @@ classDiagram
     class Reservation {
       +String reservationNumber
       +String guestName
+      +String email
       +String address
       +String contactNumber
+      +int adults
+      +int children
+      +String mealPlan
+      +String bookingComments
+      +String internalComments
+      +String paymentOption
       +RoomType roomType
       +LocalDate checkIn
       +LocalDate checkOut
@@ -121,11 +130,13 @@ sequenceDiagram
     participant Service as ReservationService
     participant Repo as ReservationRepository
     participant DB as SQLite
-    Staff->>UI: Enter guest, room, and stay dates
+    Staff->>UI: Choose stay dates and room category
+    UI->>UI: Preview availability and room-only price
+    Staff->>UI: Enter guest, contact, party, notes and collection option
     UI->>HTTP: POST /api/reservations + bearer token
     HTTP->>HTTP: Authenticate token and parse JSON
     HTTP->>Service: create(request)
-    Service->>Service: Validate fields, dates, and room type
+    Service->>Service: Validate guest fields, dates, and room type
     Service->>Repo: create(reservation with server rate)
     Repo->>DB: Count overlapping bookings in a transaction
     alt Inventory available
@@ -139,6 +150,12 @@ sequenceDiagram
         HTTP-->>UI: 409 conflict
     end
 ```
+
+Meal plans and collection choices are captured as operational booking details only. The estimated and persisted charge is the room category's nightly rate multiplied by nights stayed.
+
+## Booking detail and billing view
+
+Selecting a reservation retrieves its complete record and shows guest/contact details, stay dates, party size, room category, meal preference, staff notes and payment collection preference. The billing panel separates room total, taxes/extra charges, amount paid and amount due. In this coursework version, taxes/extra charges and amount paid are zero and the app does not process payments.
 
 ## Sequence: calculate a bill
 

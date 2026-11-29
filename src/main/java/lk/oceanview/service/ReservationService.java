@@ -18,6 +18,11 @@ import java.util.regex.Pattern;
 
 public final class ReservationService {
     private static final Pattern CONTACT_NUMBER = Pattern.compile("^[+0-9][0-9 ()-]{6,19}$");
+    private static final Pattern EMAIL_ADDRESS = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final java.util.Set<String> MEAL_PLANS =
+            java.util.Set.of("ROOM_ONLY", "BREAKFAST", "HALF_BOARD");
+    private static final java.util.Set<String> PAYMENT_OPTIONS =
+            java.util.Set.of("HOTEL_COLLECT", "NO_PAYMENT_NO_EMAIL");
     private final ReservationRepository repository;
 
     public ReservationService(ReservationRepository repository) {
@@ -34,6 +39,20 @@ public final class ReservationService {
         if (!CONTACT_NUMBER.matcher(contactNumber).matches()) {
             throw new IllegalArgumentException("Enter a valid contact number");
         }
+        String email = required(request.email(), "Email", 254);
+        if (!EMAIL_ADDRESS.matcher(email).matches()) {
+            throw new IllegalArgumentException("Enter a valid email address");
+        }
+        int adults = request.adults() == null ? 2 : request.adults();
+        int children = request.children() == null ? 0 : request.children();
+        if (adults < 1 || adults > 10 || children < 0 || children > 10) {
+            throw new IllegalArgumentException("Enter between 1 and 10 adults and between 0 and 10 children");
+        }
+        String mealPlan = choice(request.mealPlan(), "ROOM_ONLY", MEAL_PLANS, "meal plan");
+        String paymentOption = choice(request.paymentOption(), "HOTEL_COLLECT",
+                PAYMENT_OPTIONS, "payment option");
+        String bookingComments = optional(request.bookingComments(), "Booking comments", 1000);
+        String internalComments = optional(request.internalComments(), "Internal comments", 1000);
         RoomType roomType;
         try {
             roomType = RoomType.valueOf(required(request.roomType(), "Room type", 20)
@@ -52,7 +71,8 @@ public final class ReservationService {
                 .replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
         Reservation reservation = new Reservation(
                 reservationNumber, guestName, address, contactNumber, roomType,
-                checkIn, checkOut, roomType.nightlyRateLkr(), java.time.Instant.now());
+                checkIn, checkOut, roomType.nightlyRateLkr(), java.time.Instant.now(),
+                email, adults, children, mealPlan, bookingComments, internalComments, paymentOption);
         return repository.create(reservation);
     }
 
@@ -102,5 +122,25 @@ public final class ReservationService {
         } catch (java.time.format.DateTimeParseException exception) {
             throw new IllegalArgumentException(label + " must use YYYY-MM-DD format");
         }
+    }
+
+    private static String choice(String value, String fallback, java.util.Set<String> allowed, String label) {
+        String selected = value == null || value.isBlank()
+                ? fallback : value.trim().toUpperCase(Locale.ROOT);
+        if (!allowed.contains(selected)) {
+            throw new IllegalArgumentException("Select a valid " + label);
+        }
+        return selected;
+    }
+
+    private static String optional(String value, String label, int maxLength) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        String normalized = value.trim();
+        if (normalized.length() > maxLength) {
+            throw new IllegalArgumentException(label + " must be no more than " + maxLength + " characters");
+        }
+        return normalized;
     }
 }

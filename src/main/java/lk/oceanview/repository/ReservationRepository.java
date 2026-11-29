@@ -34,8 +34,9 @@ public final class ReservationRepository {
                 try (PreparedStatement statement = connection.prepareStatement("""
                         INSERT INTO reservations
                         (reservation_number, guest_name, address, contact_number, room_type,
-                         check_in, check_out, rate_per_night, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         check_in, check_out, rate_per_night, created_at, email, adults, children,
+                         meal_plan, booking_comments, internal_comments, payment_option)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """)) {
                     statement.setString(1, reservation.reservationNumber());
                     statement.setString(2, reservation.guestName());
@@ -46,6 +47,13 @@ public final class ReservationRepository {
                     statement.setString(7, reservation.checkOut().toString());
                     statement.setInt(8, reservation.ratePerNightLkr());
                     statement.setString(9, reservation.createdAt().toString());
+                    statement.setString(10, reservation.email());
+                    statement.setInt(11, reservation.adults());
+                    statement.setInt(12, reservation.children());
+                    statement.setString(13, reservation.mealPlan());
+                    statement.setString(14, reservation.bookingComments());
+                    statement.setString(15, reservation.internalComments());
+                    statement.setString(16, reservation.paymentOption());
                     statement.executeUpdate();
                 }
                 connection.commit();
@@ -145,6 +153,13 @@ public final class ReservationRepository {
                 LocalDate.parse(result.getString("check_in")),
                 LocalDate.parse(result.getString("check_out")),
                 result.getInt("rate_per_night"),
-                Instant.parse(result.getString("created_at")));
+                Instant.parse(result.getString("created_at")),
+                result.getString("email"),
+                result.getInt("adults"),
+                result.getInt("children"),
+                result.getString("meal_plan"),
+                result.getString("booking_comments"),
+                result.getString("internal_comments"),
+                result.getString("payment_option"));
     }
 }

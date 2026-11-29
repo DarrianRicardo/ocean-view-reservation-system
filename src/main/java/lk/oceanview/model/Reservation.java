@@ -12,5 +12,12 @@ public record Reservation(
         LocalDate checkIn,
         LocalDate checkOut,
         int ratePerNightLkr,
-        Instant createdAt) {
+        Instant createdAt,
+        String email,
+        int adults,
+        int children,
+        String mealPlan,
+        String bookingComments,
+        String internalComments,
+        String paymentOption) {
 }
