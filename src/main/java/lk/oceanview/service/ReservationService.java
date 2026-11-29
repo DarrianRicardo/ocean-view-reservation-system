@@ -66,12 +66,16 @@ public final class ReservationService {
         if (nights < 1 || nights > 365) {
             throw new IllegalArgumentException("Check-out must be after check-in and the stay cannot exceed 365 nights");
         }
+        int roomQuantity = request.roomQuantity() == null ? 1 : request.roomQuantity();
+        if (roomQuantity < 1 || roomQuantity > roomType.inventory()) {
+            throw new IllegalArgumentException("Room quantity must be between 1 and " + roomType.inventory());
+        }
 
         String reservationNumber = "OVR-" + UUID.randomUUID().toString()
                 .replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
         Reservation reservation = new Reservation(
                 reservationNumber, guestName, address, contactNumber, roomType,
-                checkIn, checkOut, roomType.nightlyRateLkr(), java.time.Instant.now(),
+                checkIn, checkOut, roomType.nightlyRateLkr(), roomQuantity, java.time.Instant.now(),
                 email, adults, children, mealPlan, bookingComments, internalComments, paymentOption);
         return repository.create(reservation);
     }
@@ -93,8 +97,9 @@ public final class ReservationService {
         long nights = ChronoUnit.DAYS.between(reservation.checkIn(), reservation.checkOut());
         return new Bill(reservation.reservationNumber(), reservation.guestName(),
                 reservation.roomType().label(), reservation.checkIn().toString(),
-                reservation.checkOut().toString(), nights, reservation.ratePerNightLkr(),
-                nights * reservation.ratePerNightLkr(), "LKR");
+                reservation.checkOut().toString(), nights, reservation.roomQuantity(),
+                reservation.ratePerNightLkr(),
+                nights * reservation.ratePerNightLkr() * reservation.roomQuantity(), "LKR");
     }
 
     public Map<String, Object> report() throws SQLException {

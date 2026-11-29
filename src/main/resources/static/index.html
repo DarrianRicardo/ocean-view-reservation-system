@@ -309,8 +309,9 @@
                     </div>
                     <p class="field-caption">Room and package</p>
                     <div class="form-grid">
-                        <label>Room category<select id="bookingRoomType" required></select></label>
+                        <label>Room<select id="bookingRoomType" required></select></label>
                         <label>Rate package<select id="bookingPackage"><option value="BASE">Base room rate</option></select></label>
+                        <label>Number of rooms<input id="bookingQuantity" type="number" min="1" value="1" required></label>
                     </div>
                     <div class="availability-card"><h3>Availability for your dates</h3><div id="bookingAvailability" class="room-list"></div></div>
                 </div>
@@ -339,8 +340,8 @@
                         <div class="form-grid" style="margin-top:13px">
                             <label>Meal plan<select name="mealPlan"><option value="ROOM_ONLY">Room only</option><option value="BREAKFAST">Breakfast</option><option value="HALF_BOARD">Half board</option></select></label>
                             <div class="guest-counts">
-                                <label>Adults<select name="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-                                <label>Children<select name="children"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+                                <label>Adults per room<select name="adults"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+                                <label>Children per room<select name="children"><option selected>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
                             </div>
                             <label>Payment option<select name="paymentOption"><option value="HOTEL_COLLECT">Hotel collect</option><option value="NO_PAYMENT_NO_EMAIL">No payment · no email</option></select></label>
                             <label>Booking comments<textarea name="bookingComments" rows="2" maxlength="1000" placeholder="Requests to share with the guest"></textarea></label>
@@ -481,7 +482,12 @@
         renderAvailability();
         updateBookingEstimate();
     });
-    $("#bookingRoomType").addEventListener("change", updateBookingEstimate);
+    $("#bookingRoomType").addEventListener("change", () => {
+        $("#bookingQuantity").value = "1";
+        updateQuantityLimit();
+        updateBookingEstimate();
+    });
+    $("#bookingQuantity").addEventListener("input", updateBookingEstimate);
     $("#bookingNext").addEventListener("click", () => {
         const checkIn = parseLocalDate($("#bookingCheckIn").value);
         const checkOut = parseLocalDate($("#bookingCheckOut").value);
@@ -491,8 +497,9 @@
             return message("#bookingDialogMessage", "Check-out must be after check-in.");
         }
         const available = availableRooms($("#bookingRoomType").value, $("#bookingCheckIn").value, $("#bookingCheckOut").value);
-        if (available < 1) {
-            return message("#bookingDialogMessage", "No rooms of this category are available for the selected dates.");
+        const quantity = Number($("#bookingQuantity").value);
+        if (available < 1 || quantity < 1 || quantity > available) {
+            return message("#bookingDialogMessage", `Choose between 1 and ${available} available room${available === 1 ? "" : "s"}.`);
         }
         $("#stepRoom").hidden = true;
         $("#stepGuest").hidden = false;
@@ -528,6 +535,7 @@
             checkOut: $("#bookingCheckOut").value,
             adults: Number(values.adults),
             children: Number(values.children),
+            roomQuantity: Number($("#bookingQuantity").value),
             mealPlan: values.mealPlan,
             bookingComments: values.bookingComments,
             internalComments: values.internalComments,
@@ -568,13 +576,12 @@
         const number = new FormData($("#searchForm")).get("reservationNumber").trim();
         if (!number) return message("#searchMessage", "Enter a reservation number first.");
         try {
-            const b = await api(`/api/reservations/${encodeURIComponent(number)}/bill`);
-            $("#searchResult").innerHTML = `<div class="result-card" id="printBill"><p class="eyebrow">Ocean View Resort · Guest bill</p>
-                <strong>${escapeHtml(b.guestName)}</strong><p class="help-copy">${escapeHtml(b.reservationNumber)} · ${escapeHtml(b.roomType)} room<br>
-                ${escapeHtml(b.checkIn)} to ${escapeHtml(b.checkOut)} · ${b.nights} nights</p>
-                <div class="bill-total"><span>${b.nights} nights × ${money(b.ratePerNightLkr)} ${b.currency}</span>
-                <strong>${money(b.totalLkr)} ${b.currency}</strong></div><button class="button secondary" style="margin-top:13px" onclick="window.print()">Print bill</button></div>`;
-            message("#searchMessage", "Bill calculated.", true);
+            const [bill, reservation] = await Promise.all([
+                api(`/api/reservations/${encodeURIComponent(number)}/bill`),
+                api(`/api/reservations/${encodeURIComponent(number)}`)
+            ]);
+            showBookingDetails(reservation);
+            message("#searchMessage", `Bill calculated: ${money(bill.totalLkr)} ${bill.currency}.`, true);
         } catch (error) { $("#searchResult").replaceChildren(); message("#searchMessage", error.message); }
     });
     $("#refreshReport").addEventListener("click", refresh);
@@ -602,8 +609,20 @@
         if (!type || !checkIn || !checkOut || checkOut <= checkIn) return type?.inventory || 0;
         const occupied = reservationCache.filter((reservation) =>
             reservation.roomType.name === roomType && reservation.checkIn < checkOut && reservation.checkOut > checkIn
-        ).length;
+        ).reduce((sum, reservation) => sum + (reservation.roomQuantity || 1), 0);
         return Math.max(0, type.inventory - occupied);
+    }
+    function updateQuantityLimit() {
+        const room = roomTypes.find((item) => item.name === $("#bookingRoomType").value);
+        const available = availableRooms($("#bookingRoomType").value, $("#bookingCheckIn").value, $("#bookingCheckOut").value);
+        $("#bookingQuantity").max = String(available);
+        $("#bookingQuantity").disabled = available === 0;
+        if (available === 0) {
+            $("#bookingQuantity").value = "0";
+        } else if (Number($("#bookingQuantity").value) < 1 || Number($("#bookingQuantity").value) > available) {
+            $("#bookingQuantity").value = "1";
+        }
+        if (!room) $("#bookingQuantity").value = "0";
     }
     function renderAvailability() {
         if (!roomTypes.length) return;
@@ -613,7 +632,6 @@
             const available = availableRooms(room.name, checkIn, checkOut);
             return `<option value="${room.name}" ${available === 0 ? "disabled" : ""}>${escapeHtml(room.label)} · ${money(room.nightlyRateLkr)} LKR/night · ${available} available</option>`;
         }).join("");
-        const selected = $("#bookingRoomType").value;
         $("#bookingAvailability").innerHTML = roomTypes.map((room) => {
             const available = availableRooms(room.name, checkIn, checkOut);
             const percent = Math.round((room.inventory - available) / room.inventory * 100);
@@ -621,15 +639,19 @@
                 <div class="progress"><span style="width:${percent}%;${available === 0 ? "background:#bb5a55" : ""}"></span></div>
                 <span class="room-count">${available}/${room.inventory}</span></div></div>`;
         }).join("");
-        if (!selected) $("#bookingRoomType").selectedIndex = roomTypes.findIndex((room) => availableRooms(room.name, checkIn, checkOut) > 0);
+        if ($("#bookingRoomType").selectedIndex < 0 || !$("#bookingRoomType").value) {
+            $("#bookingRoomType").selectedIndex = roomTypes.findIndex((room) => availableRooms(room.name, checkIn, checkOut) > 0);
+        }
+        updateQuantityLimit();
     }
     function updateBookingEstimate() {
         const room = roomTypes.find((item) => item.name === $("#bookingRoomType").value);
         const nights = nightsBetween($("#bookingCheckIn").value, $("#bookingCheckOut").value);
-        const total = room ? room.nightlyRateLkr * nights : 0;
+        const quantity = Math.max(0, Number($("#bookingQuantity").value) || 0);
+        const total = room ? room.nightlyRateLkr * nights * quantity : 0;
         $("#staySummaryTitle").textContent = room ? `${room.label} · Base rate` : "No room available";
         $("#summaryRate").textContent = room ? `${money(room.nightlyRateLkr)} LKR` : "—";
-        $("#summaryNights").textContent = nights ? `${nights} night${nights === 1 ? "" : "s"}` : "Select dates";
+        $("#summaryNights").textContent = nights ? `${nights} night${nights === 1 ? "" : "s"} · ${quantity} room${quantity === 1 ? "" : "s"}` : "Select dates";
         $("#summaryTotal").textContent = room && nights ? `${money(total)} LKR` : "—";
         updateGuestSummary();
     }
@@ -637,18 +659,20 @@
         if (!$("#guestSummaryRoom")) return;
         const room = roomTypes.find((item) => item.name === $("#bookingRoomType").value);
         const nights = nightsBetween($("#bookingCheckIn").value, $("#bookingCheckOut").value);
-        const total = room ? room.nightlyRateLkr * nights : 0;
+        const quantity = Math.max(0, Number($("#bookingQuantity").value) || 0);
+        const total = room ? room.nightlyRateLkr * nights * quantity : 0;
         const values = Object.fromEntries(new FormData($("#guestDetailsForm")));
         const adults = Number(values.adults || 2);
         const children = Number(values.children || 0);
-        $("#guestSummaryRoom").textContent = room ? `${room.label} · Base` : "Room";
+        $("#guestSummaryRoom").textContent = room ? `${quantity} × ${room.label} · Base` : "Room";
         $("#guestSummaryDates").textContent = `${$("#bookingCheckIn").value || "—"} → ${$("#bookingCheckOut").value || "—"}`;
         $("#guestSummaryPeople").textContent = `${adults} adult${adults === 1 ? "" : "s"}${children ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}`;
         $("#guestSummaryTotal").textContent = room && nights ? `${money(total)} LKR` : "—";
     }
     function showBookingDetails(reservation) {
         const nights = nightsBetween(reservation.checkIn, reservation.checkOut);
-        const total = nights * reservation.ratePerNightLkr;
+        const quantity = reservation.roomQuantity || 1;
+        const total = nights * reservation.ratePerNightLkr * quantity;
         const plan = ({ ROOM_ONLY: "Room only", BREAKFAST: "Breakfast", HALF_BOARD: "Half board" })[reservation.mealPlan] || "Room only";
         const payment = reservation.paymentOption === "NO_PAYMENT_NO_EMAIL" ? "No payment · no email" : "Hotel collect";
         const created = reservation.createdAt ? new Intl.DateTimeFormat("en-LK", {
@@ -660,7 +684,7 @@
                 <div class="detail-item"><span>Booking status</span><strong>Confirmed</strong></div>
                 <div class="detail-item"><span>Check-in date</span><strong>${escapeHtml(reservation.checkIn)}</strong></div>
                 <div class="detail-item"><span>Check-out date</span><strong>${escapeHtml(reservation.checkOut)}</strong></div>
-                <div class="detail-item"><span>Guests</span><strong>${reservation.adults} adult${reservation.adults === 1 ? "" : "s"} · ${reservation.children} children</strong></div>
+                <div class="detail-item"><span>Rooms / guests per room</span><strong>${quantity} room${quantity === 1 ? "" : "s"} · ${reservation.adults} adult${reservation.adults === 1 ? "" : "s"} · ${reservation.children} children</strong></div>
                 <div class="detail-item"><span>Length of stay</span><strong>${nights} night${nights === 1 ? "" : "s"}</strong></div>
             </div>
             <section class="contact-block"><p class="field-caption">Guest and room</p>
@@ -676,7 +700,7 @@
             </section>
             <section class="contact-block"><p class="field-caption">Billing</p>
                 <div class="billing-table">
-                    <div class="bill-line"><span>Room total · ${nights} × ${money(reservation.ratePerNightLkr)} LKR</span><strong>${money(total)} LKR</strong></div>
+                    <div class="bill-line"><span>Room total · ${quantity} room${quantity === 1 ? "" : "s"} × ${nights} nights × ${money(reservation.ratePerNightLkr)} LKR</span><strong>${money(total)} LKR</strong></div>
                     <div class="bill-line"><span>Taxes and extra charges</span><strong>0 LKR</strong></div>
                     <div class="bill-line"><span>Amount paid</span><strong>0 LKR</strong></div>
                     <div class="bill-line total"><span>Amount due · LKR</span><strong>${money(total)} LKR</strong></div>
@@ -725,7 +749,7 @@
             }).join("");
             $("#reservations").innerHTML = reservations.length ? `<table><thead><tr><th>Reservation</th><th>Guest</th><th>Room</th><th>Arrival</th><th>Departure</th><th></th></tr></thead>
                 <tbody>${reservations.map((r) => `<tr><td class="reservation-id">${escapeHtml(r.reservationNumber)}</td><td>${escapeHtml(r.guestName)}</td>
-                <td><span class="room-pill">${escapeHtml(r.roomType.label)}</span></td><td>${escapeHtml(r.checkIn)}</td><td>${escapeHtml(r.checkOut)}</td>
+                <td><span class="room-pill">${r.roomQuantity || 1} × ${escapeHtml(r.roomType.label)}</span></td><td>${escapeHtml(r.checkIn)}</td><td>${escapeHtml(r.checkOut)}</td>
                 <td><button class="button secondary" style="min-height:30px;padding:4px 9px;font-size:11px" data-reservation="${escapeHtml(r.reservationNumber)}">Details</button></td></tr>`).join("")}</tbody></table>`
                 : `<div class="empty-state">No reservations yet. Create your first booking to see it here.</div>`;
         } catch (error) {

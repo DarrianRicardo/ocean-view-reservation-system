@@ -4,6 +4,7 @@
 
 - Each reservation represents one guest booking one room; guests are identified by their generated reservation number.
 - The system has a fixed inventory of 12 Standard, 8 Deluxe, and 4 Suite rooms. A booking is allowed when fewer than the category inventory already overlap its dates.
+- A reservation may contain more than one room, all of the same room category. Availability and charges multiply by the requested room quantity.
 - Dates use ISO `YYYY-MM-DD`; check-out is exclusive and must be after check-in. The stay is limited to 365 nights.
 - The sample rates are LKR 12,000, 18,000, and 25,000 per night for Standard, Deluxe, and Suite. Rates are assigned by the server, not trusted from a browser request.
 - A two-step front-desk flow gathers dates and room category first, then guest contact, party size, meal preference, comments and payment collection preference.

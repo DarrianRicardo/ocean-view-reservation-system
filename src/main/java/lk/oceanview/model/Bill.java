@@ -7,6 +7,7 @@ public record Bill(
         String checkIn,
         String checkOut,
         long nights,
+        int roomQuantity,
         int ratePerNightLkr,
         long totalLkr,
         String currency) {

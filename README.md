@@ -20,13 +20,13 @@ SQLite creates the database and tables on first start. Keep the database file in
 
 - Staff sign-in with expiring bearer sessions and PBKDF2-HMAC-SHA256 password verification.
 - Guest reservation create, list, and lookup, with input checks and unique reservation numbers.
-- Two-step booking flow with dates, room availability, guest contact, party size, meal preference, comments, and collection option.
+- Two-step booking flow with dates, room availability and quantity, guest contact, party size, meal preference, comments, and collection option.
 - Room inventory and date-overlap checks to prevent overbooking.
 - Printable bill based on nights stayed and the room's server-side nightly rate.
 - Summary report showing booking count, occupied rooms today, and total booked revenue.
 - Help endpoint and a responsive, same-origin browser interface.
 
-Room rates and inventory are configurable in `RoomType.java`: Standard (LKR 12,000/night, 12 rooms), Deluxe (LKR 18,000/night, 8 rooms), and Suite (LKR 25,000/night, 4 rooms). The example assumes a single resort-wide inventory and no taxes or extra charges; a checkout date is not charged as an overnight stay. Meal plans and payment collection choices are staff notes only; they do not adjust the room rate or process a charge. Existing SQLite databases are upgraded in place with default values for the added guest-detail fields.
+Room rates and inventory are configurable in `RoomType.java`: Standard (LKR 12,000/night, 12 rooms), Deluxe (LKR 18,000/night, 8 rooms), and Suite (LKR 25,000/night, 4 rooms). A reservation can book multiple rooms of one category; those rooms count individually against availability and the bill is `nights × rooms × nightly rate`. The example assumes a single resort-wide inventory and no taxes or extra charges; a checkout date is not charged as an overnight stay. Meal plans and payment collection choices are staff notes only; they do not adjust the room rate or process a charge. Existing SQLite databases are upgraded in place with default values for added reservation fields.
 
 ## REST API
 
@@ -57,6 +57,7 @@ Creation body example:
   "checkOut": "2026-12-04",
   "adults": 2,
   "children": 0,
+  "roomQuantity": 1,
   "mealPlan": "ROOM_ONLY",
   "bookingComments": "",
   "internalComments": "",

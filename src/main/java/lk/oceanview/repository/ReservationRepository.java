@@ -28,15 +28,15 @@ public final class ReservationRepository {
             try {
                 int occupied = countOverlapping(connection, reservation.roomType(),
                         reservation.checkIn(), reservation.checkOut());
-                if (occupied >= reservation.roomType().inventory()) {
+                if (occupied + reservation.roomQuantity() > reservation.roomType().inventory()) {
                     throw new RoomUnavailableException();
                 }
                 try (PreparedStatement statement = connection.prepareStatement("""
                         INSERT INTO reservations
                         (reservation_number, guest_name, address, contact_number, room_type,
                          check_in, check_out, rate_per_night, created_at, email, adults, children,
-                         meal_plan, booking_comments, internal_comments, payment_option)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         meal_plan, booking_comments, internal_comments, payment_option, room_quantity)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """)) {
                     statement.setString(1, reservation.reservationNumber());
                     statement.setString(2, reservation.guestName());
@@ -54,6 +54,7 @@ public final class ReservationRepository {
                     statement.setString(14, reservation.bookingComments());
                     statement.setString(15, reservation.internalComments());
                     statement.setString(16, reservation.paymentOption());
+                    statement.setInt(17, reservation.roomQuantity());
                     statement.executeUpdate();
                 }
                 connection.commit();
@@ -103,7 +104,7 @@ public final class ReservationRepository {
     public long countActiveOn(LocalDate date) throws SQLException {
         try (Connection connection = database.connect();
              PreparedStatement statement = connection.prepareStatement("""
-                     SELECT COUNT(*) FROM reservations WHERE check_in <= ? AND check_out > ?
+                     SELECT COALESCE(SUM(room_quantity), 0) FROM reservations WHERE check_in <= ? AND check_out > ?
                      """)) {
             statement.setString(1, date.toString());
             statement.setString(2, date.toString());
@@ -119,7 +120,7 @@ public final class ReservationRepository {
              Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("""
                      SELECT COALESCE(SUM(
-                         (julianday(check_out) - julianday(check_in)) * rate_per_night
+                         (julianday(check_out) - julianday(check_in)) * rate_per_night * room_quantity
                      ), 0) FROM reservations
                      """)) {
             result.next();
@@ -130,7 +131,7 @@ public final class ReservationRepository {
     private int countOverlapping(Connection connection, RoomType roomType,
                                  LocalDate checkIn, LocalDate checkOut) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT COUNT(*) FROM reservations
+                SELECT COALESCE(SUM(room_quantity), 0) FROM reservations
                 WHERE room_type = ? AND check_in < ? AND check_out > ?
                 """)) {
             statement.setString(1, roomType.name());
@@ -153,6 +154,7 @@ public final class ReservationRepository {
                 LocalDate.parse(result.getString("check_in")),
                 LocalDate.parse(result.getString("check_out")),
                 result.getInt("rate_per_night"),
+                result.getInt("room_quantity"),
                 Instant.parse(result.getString("created_at")),
                 result.getString("email"),
                 result.getInt("adults"),

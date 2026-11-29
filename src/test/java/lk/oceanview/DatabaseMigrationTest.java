@@ -46,7 +46,7 @@ class DatabaseMigrationTest {
 
         try (var connection = database.connect();
              var statement = connection.prepareStatement("""
-                     SELECT guest_name, email, adults, children, meal_plan, payment_option
+                     SELECT guest_name, email, adults, children, meal_plan, payment_option, room_quantity
                      FROM reservations WHERE reservation_number = ?
                      """)) {
             statement.setString(1, "OVR-LEGACY");
@@ -58,6 +58,7 @@ class DatabaseMigrationTest {
                 assertEquals(0, result.getInt("children"));
                 assertEquals("ROOM_ONLY", result.getString("meal_plan"));
                 assertEquals("HOTEL_COLLECT", result.getString("payment_option"));
+                assertEquals(1, result.getInt("room_quantity"));
             }
         }
     }

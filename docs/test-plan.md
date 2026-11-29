@@ -19,6 +19,8 @@ Check that staff access is controlled, invalid reservation data is rejected, roo
 | Guest details | Booking with email, party size, notes, meal plan and collection option | Details persist and are returned by reservation lookup |
 | Invalid guest data | Malformed email or zero adults | Validation error; no row is created |
 | Existing database migration | Open a database created before guest-detail fields existed | Existing booking remains and new fields receive safe defaults |
+| Multi-room reservation | Request two rooms with sufficient capacity | Two rooms are reserved and the bill multiplies by quantity |
+| Multi-room capacity | Request more rooms than remain for overlapping dates | Booking is rejected with a conflict |
 
 The corresponding automated cases are in `src/test/java/lk/oceanview`. Run them with `mvn test`. SQLite integration tests use a fresh temporary database per test, so they do not alter the developer's local `hotel.db`.
 

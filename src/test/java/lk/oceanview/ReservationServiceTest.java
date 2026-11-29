@@ -36,6 +36,7 @@ class ReservationServiceTest {
         assertEquals(3, bill.nights());
         assertEquals(12_000, bill.ratePerNightLkr());
         assertEquals(36_000, bill.totalLkr());
+        assertEquals(1, bill.roomQuantity());
         assertEquals("LKR", bill.currency());
         assertEquals(36_000L, service.report().get("totalBookedRevenueLkr"));
         assertEquals("guest@example.test", reservation.email());
@@ -99,6 +100,33 @@ class ReservationServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.create(invalidEmail));
         assertThrows(IllegalArgumentException.class, () -> service.create(invalidGuestCount));
+    }
+
+    @Test
+    void roomQuantityIsPersistedAndIncludedInBill() throws SQLException {
+        var reservation = service.create(new NewReservationRequest(
+                "Ada Guest", "1 Ocean Road, Galle", "+94 77 123 4567",
+                "STANDARD", "2026-12-10", "2026-12-13", "ada@example.com",
+                2, 0, "ROOM_ONLY", "", "", "HOTEL_COLLECT", 2));
+        var stored = service.get(reservation.reservationNumber());
+        var bill = service.bill(reservation.reservationNumber());
+
+        assertEquals(2, stored.roomQuantity());
+        assertEquals(2, bill.roomQuantity());
+        assertEquals(72_000, bill.totalLkr());
+    }
+
+    @Test
+    void roomQuantityCannotExceedRemainingInventory() throws SQLException {
+        for (int i = 0; i < 11; i++) {
+            service.create(request("STANDARD", "2026-12-01", "2026-12-03"));
+        }
+
+        var twoRooms = new NewReservationRequest(
+                "Ada Guest", "1 Ocean Road, Galle", "+94 77 123 4567",
+                "STANDARD", "2026-12-01", "2026-12-03", "ada@example.com",
+                2, 0, "ROOM_ONLY", "", "", "HOTEL_COLLECT", 2);
+        assertThrows(RoomUnavailableException.class, () -> service.create(twoRooms));
     }
 
     private NewReservationRequest request(String roomType, String checkIn, String checkOut) {

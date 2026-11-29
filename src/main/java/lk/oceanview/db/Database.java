@@ -57,6 +57,7 @@ public final class Database {
         addColumnIfMissing("booking_comments", "TEXT NOT NULL DEFAULT ''");
         addColumnIfMissing("internal_comments", "TEXT NOT NULL DEFAULT ''");
         addColumnIfMissing("payment_option", "TEXT NOT NULL DEFAULT 'HOTEL_COLLECT'");
+        addColumnIfMissing("room_quantity", "INTEGER NOT NULL DEFAULT 1");
     }
 
     private void addColumnIfMissing(String column, String definition) throws SQLException {
